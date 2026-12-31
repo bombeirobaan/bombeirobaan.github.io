@@ -23,7 +23,7 @@ li svg{width:44px;height:44px;padding:10px;border-radius:50%;background:#24467a;
 #cap{position:absolute;top:0;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:24px;text-align:center;background:radial-gradient(circle at 50% 40%,#24538a 0,#0f1e33 480px);transition:opacity .35s,visibility .35s}#cap.foi{opacity:0;visibility:hidden}
 #cap img{width:112px;height:112px;border-radius:27px;box-shadow:0 14px 30px #0007}#cap i{width:32px;height:32px;border:3px solid #ffffff33;border-top-color:#ff9a2e;border-radius:50%;animation:g .8s linear infinite}@keyframes g{to{transform:rotate(1turn)}}
 #cap p{margin:0;font-size:18px;line-height:1.45}#cap .ok{margin:0}
-#outro{position:absolute;top:0;left:0;right:0;bottom:0;padding-top:env(safe-area-inset-top);display:flex;flex-direction:column;background:#17335a;animation:en .3s cubic-bezier(.22,.9,.3,1)}@keyframes en{from{transform:translateX(100%)}}#outro.sai{transform:translateX(100%);transition:transform .26s cubic-bezier(.4,0,.8,.6)}
+#outro{position:absolute;top:0;left:0;right:0;bottom:0;padding-top:env(safe-area-inset-top);display:flex;flex-direction:column;background:#17335a;transition:opacity .32s ease,transform .42s cubic-bezier(.2,.9,.3,1)}#outro.esp{opacity:0;transform:scale(.94);pointer-events:none}#outro.sai{opacity:0;transform:scale(.9);pointer-events:none;transition:opacity .24s ease,transform .26s cubic-bezier(.4,0,.8,.6)}
 #outro button{align-self:stretch;display:flex;align-items:center;gap:4px;min-height:46px;padding:0 12px;border:0;background:#17335a;font-size:16px;font-weight:600}#outro button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 @media(max-height:640px){#inst{padding-top:20px}#inst>img{width:84px;height:84px;border-radius:20px}h1{margin-top:14px;font-size:27px}#inst>p{font-size:15px;margin-top:6px}ol{margin-top:16px;padding:2px 14px}li{min-height:62px;font-size:15px;line-height:1.3}.ok{margin-top:18px}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition:none!important}}
@@ -79,8 +79,18 @@ li svg{width:44px;height:44px;padding:10px;border-radius:50%;background:#24467a;
   }
   function abre() { $('inst').hidden = true; $('app').hidden = false; carrega(); }
   window.addEventListener('online', function () { if (!$('app').hidden && !quadro) carrega(); });
+  /* enquanto o outro app carrega, quem aparece é a animação do Portal: o botão cresce e fica girando. A tela nova só entra quando está pronta */
+  var tEspera = 0;
+  function mostra(o) { clearInterval(tEspera); if (o.isConnected && !o.classList.contains('sai')) o.classList.remove('esp'); }
+  function espera(o, f) {
+    var ini = Date.now(), viu = 0, carregou = 0; f.addEventListener('load', function () { carregou = carregou || Date.now(); }); clearInterval(tEspera);
+    tEspera = setInterval(function () {
+      var w = f.contentWindow, agora = Date.now(); if (!viu) try { if (w.length && w[0].length) viu = agora; } catch (e) { }
+      if (agora - ini > 700 && (viu && agora - viu > 900 || carregou && agora - carregou > 2500) || agora - ini > 20000) mostra(o);
+    }, 60);
+  }
   function fecha() {
-    var o = $('outro'); if (!o || o.classList.contains('sai')) return; o.classList.add('sai'); setTimeout(function () { o.remove(); }, 280);
+    var o = $('outro'); if (!o || o.classList.contains('sai')) return; clearInterval(tEspera); o.classList.add('sai'); setTimeout(function () { o.remove(); }, 280);
     if (chamou) try { chamou.postMessage({ pci: 'voltou' }, deOnde); } catch (e) { }
   }
   window.addEventListener('message', function (ev) {
@@ -88,8 +98,8 @@ li svg{width:44px;height:44px;padding:10px;border-radius:50%;background:#24467a;
     if (d.pci === 'pronto') { ev.source.postMessage({ pci: 'sim' }, ev.origin); clearTimeout(tDemora); if ($('cap')) $('cap').classList.add('foi'); return; }
     if (d.pci !== 'abre') return;
     if (typeof d.url !== 'string' || d.url.indexOf(GOOGLE + '/macros/s/') !== 0 || $('outro')) return;
-    chamou = ev.source; deOnde = ev.origin; var o = document.createElement('div'), b = document.createElement('button'); o.id = 'outro'; b.type = 'button'; b.innerHTML = S('<path d="M15 5l-7 7 7 7"/>') + 'Portal PCI'; b.onclick = function () { history.state && history.state.o ? history.back() : fecha(); setTimeout(fecha, 350); };
-    o.appendChild(b); o.appendChild(moldura(d.url, String(d.nome || 'App'))); $('app').appendChild(o); history.pushState({ o: 1 }, '');
+    chamou = ev.source; deOnde = ev.origin; var o = document.createElement('div'), b = document.createElement('button'); o.id = 'outro'; o.className = 'esp'; b.type = 'button'; b.innerHTML = S('<path d="M15 5l-7 7 7 7"/>') + 'Portal PCI'; b.onclick = function () { history.state && history.state.o ? history.back() : fecha(); setTimeout(fecha, 350); };
+    var f = moldura(d.url, String(d.nome || 'App')); o.appendChild(b); o.appendChild(f); $('app').appendChild(o); espera(o, f); history.pushState({ o: 1 }, '');
   });
   window.addEventListener('popstate', function (e) { if (!(e.state && e.state.o)) fecha(); });
 
